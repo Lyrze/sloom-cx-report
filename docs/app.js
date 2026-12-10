@@ -128,6 +128,9 @@ function drawLine(el, labels, values, opt){
 function render(d){
   D = d;
   var ml = d.monthLabel, shortMonth = ml.replace(/^\d+년\s*/, '');
+  /* 디자인 2 (2026-11~): JSON designVersion >= 2 인 달만. 새 CSS 는 전부 body.dv2 아래로 묶여 있어 키가 없는 달(6~10월)은 그대로 */
+  var dv2 = d.designVersion >= 2;
+  document.body.classList.toggle('dv2', dv2);
   document.title = '슬룸 ' + ml + ' 교환·반품 리포트';
   document.getElementById('crumbM').textContent = ml;
   var H = '';
@@ -143,7 +146,27 @@ function render(d){
   H += '<div id="summary" class="anchor"></div>'
      + '<section class="card kpi" aria-label="핵심 지표">'+K.map(kpiCell).join('')+'</section>'
      + (d.basisNote ? '<div class="basis">'+T(d.basisNote)+'</div>' : '')
-     + (d.insights && d.insights.length ? '<div class="r3">'+d.insights.map(function(i, k){
+     /* 디자인 2: 실제 반품률(무료체험 포함)은 인사이트 본문에 묻히지 않게 숫자 카드 바로 아래 따로 둔다 */
+     + (dv2 && d.realRate && d.realRate.rows && d.realRate.rows.length ? (function(r){
+         var mx = Math.max.apply(null, r.rows.map(function(x){ return x.total; }));
+         var f = function(v){ return (+v).toFixed(2)+'%'; };
+         return '<section class="card real" aria-label="'+esc(r.title)+'"><div class="ch"><div class="t">'+T(r.title)+'</div></div>'
+           + '<div class="real-in"><p class="real-note">'+T(r.note || '')+'</p>'
+           + '<table class="t num"><tr><th>출고월</th><th class="n"><i class="dot"></i>일반 반품</th><th class="n"><i class="dot ev"></i>무료체험</th><th class="n">합계</th></tr>'
+           + r.rows.map(function(x){
+               var top = x.total === mx;
+               return '<tr'+(top ? ' class="top"' : '')+'><td class="name">'+esc(x.m)
+                 + '<div class="rbar"><i style="width:'+(x.normal / mx * 100).toFixed(1)+'%"></i><i class="ev" style="width:'+(x.event / mx * 100).toFixed(1)+'%"></i></div></td>'
+                 + '<td class="n">'+f(x.normal)+'</td><td class="n">'+f(x.event)+'</td><td class="n tot">'+f(x.total)+'</td></tr>';
+             }).join('')+'</table></div></section>';
+       })(d.realRate) : '')
+     /* 디자인 2: 인사이트는 가로로 넓은 행으로 — 빈 줄(<br><br>) 뒤 문단은 강조 상자로 */
+     + (dv2 && d.insights && d.insights.length ? '<div class="ins">'+d.insights.map(function(i, k){
+         var paras = T(i.body).split(/<br>\s*<br>/);
+         return '<section class="card"><div class="find-card"><div class="hd"><div class="tagline">발견 '+(k + 1)+'</div>'
+           + '<div class="h">'+T(i.title)+'</div></div><div class="b">'+paras.map(function(p, j){ return '<div class="'+(j ? 'more' : 'p')+'">'+p+'</div>'; }).join('')+'</div></div></section>';
+       }).join('')+'</div>' : '')
+     + (!dv2 && d.insights && d.insights.length ? '<div class="r3">'+d.insights.map(function(i, k){
          return '<section class="card"><div class="find-card"><div class="tagline">발견 '+(k + 1)+'</div>'
            + '<div class="h">'+T(i.title)+'</div><div class="b">'+T(i.body)+'</div></div></section>';
        }).join('')+'</div>' : '');
