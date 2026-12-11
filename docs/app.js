@@ -58,6 +58,25 @@ function trackRow(label, w, on){
   return '<td class="name">'+esc(label)+'<div class="mini"><i'+(on ? ' class="on"' : '')+' style="width:'+w.toFixed(1)+'%"></i></div></td>';
 }
 
+/* 도넛 + 범례. rows = [[이름, 건수], ...] (건수 큰 순서 그대로). 비율은 pctRound(최대 나머지) 로 합 100. cap = 가운데 윗줄 (예: '상위 4종') */
+function donut(rows, cap){
+  var tot = rows.reduce(function(a, r){ return a + r[1]; }, 0), R = 40, C = 2 * Math.PI * R, at = 0;
+  var pp = pctRound(rows.map(function(r){ return r[1]; }), tot);
+  var gap = rows.filter(function(r){ return r[1] > 0; }).length > 1 ? 0.8 : 0;
+  var segs = rows.map(function(r, i){
+    var len = tot ? r[1] / tot * C : 0, s = '';
+    if (len > 0) s = '<circle cx="50" cy="50" r="'+R+'" fill="none" stroke="var(--pie'+(i % 8 + 1)+')" stroke-width="16"'
+      + ' stroke-dasharray="'+Math.max(len - gap, 0.4).toFixed(2)+' '+C.toFixed(2)+'" stroke-dashoffset="'+(-at).toFixed(2)+'" transform="rotate(-90 50 50)">'
+      + '<title>'+esc(r[0])+' '+n(r[1])+'건 ('+pp[i]+'%)</title></circle>';
+    at += len; return s;
+  }).join('');
+  return '<div class="pdn"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(rows.map(function(r, i){ return r[0]+' '+r[1]+'건 '+pp[i]+'%'; }).join(', '))+'">'
+    + '<circle cx="50" cy="50" r="'+R+'" fill="none" stroke="var(--raised)" stroke-width="16"/>'+segs
+    + (cap ? '<text x="50" y="44" text-anchor="middle" class="cap">'+esc(cap)+'</text><text x="50" y="62" text-anchor="middle" class="tot">'+n(tot)+'<tspan class="u">건</tspan></text>'
+           : '<text x="50" y="50" text-anchor="middle" class="tot">'+n(tot)+'</text><text x="50" y="63" text-anchor="middle" class="u">건</text>')+'</svg>'
+    + '<ul>'+rows.map(function(r, i){ return '<li><i style="background:var(--pie'+(i % 8 + 1)+')"></i><span class="k">'+esc(r[0])+'</span><span class="c num">'+n(r[1])+'건</span><span class="p num">'+pp[i]+'%</span></li>'; }).join('')+'</ul></div>';
+}
+
 /* ---------- 차트 (SVG) ---------- */
 function ticks(max, count){
   var step = Math.pow(10, Math.floor(Math.log10(max || 1)));
@@ -230,12 +249,15 @@ function render(d){
 
   var names = Object.keys(d.skuDetail || {});
   if (names.length){
+    /* 디자인 2: 제품 카드의 사유 목록을 도넛 + 범례로. 6~10월에도 켜려면 이 조건만 true 로 바꾸면 된다 (CSS .pdn 은 dv2 와 무관) */
+    var pdDonut = dv2;
+    var list = function(rows, cap){ return pdDonut ? donut(rows, cap) :'<dl>'+rows.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+n(r[1])+'</dd>'; }).join('')+'</dl>'; };
     H += '<div class="r3">'+names.map(function(name){
-      var x = d.skuDetail[name];
+      var x = d.skuDetail[name], defs = (x.defects || []).slice(0, 4);
       return '<section class="card"><div class="pd"><div class="nm">'+esc(name)+'</div>'
         + '<div class="tp">가장 많은 사유 · '+esc(x.top)+' '+n(x.topCnt)+'건 ('+x.topPct+'%)</div>'
-        + '<dl>'+x.reasons.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+n(r[1])+'</dd>'; }).join('')+'</dl>'
-        + ((x.defects || []).length ? '<div class="sub">불량 세부 사유</div><dl>'+x.defects.slice(0, 4).map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+n(r[1])+'</dd>'; }).join('')+'</dl>' : '')
+        + list(x.reasons)
+        + (defs.length ? '<div class="sub">불량 세부 사유</div>'+list(defs, (defs.length >= 4 ? '상위 ' : '')+defs.length+'종') : '')
         + ((x.quotes || []).length ? '<div class="sub">고객의 말</div>'+x.quotes.map(function(q){ return '<div class="qq"><span class="src">'+esc(q[0])+'</span>'+esc(q[1])+'</div>'; }).join('') : '')
         + '</div></section>';
     }).join('')+'</div>';
