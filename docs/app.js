@@ -159,7 +159,8 @@ function render(d){
   var lead = d.lead || (d.insights && d.insights[0] ? d.insights[0].title : '');
   H += '<div class="title"><div><h1>자사몰 교환·반품 리포트</h1>'
      + (lead ? '<p class="find">'+T(lead)+'</p>' : '') + '</div>'
-     + '<div class="stamp">'+T(d.stamp || ('슬룸 · '+d.channel))+'</div></div>';
+     /* stamp 키가 있고 빈 문자열이면 칸을 그리지 않는다 (키 없는 6~9월은 기본 문구) */
+     + (d.stamp === '' ? '' : '<div class="stamp">'+T(d.stamp || ('슬룸 · '+d.channel))+'</div>') + '</div>';
 
   /* 핵심 요약 */
   var K = [d.kpi.curRate, d.kpi.prevRate, d.kpi.count, d.kpi.defectShare].filter(Boolean);
@@ -215,7 +216,7 @@ function render(d){
   /* 사유 · 제품 */
   H += '<div id="reasons" class="anchor"></div>';
   var rq = d.reasons.reduce(function(a, r){ return a + (r.quotes || []).length; }, 0);
-  H += card('왜 반품했나 — 사유별 고객의 말', n(d.kpi.count.value)+'건 · 원문 '+rq+'건',
+  H += card(dv2 ? '왜 반품했나<br>사유별 고객의 말' : '왜 반품했나 — 사유별 고객의 말', n(d.kpi.count.value)+'건 · 원문 '+rq+'건',
       '<div class="stackb">'+d.reasons.map(function(r, i){ return '<i style="width:'+(r.barPct != null ? r.barPct : r.pct)+'%;background:'+RC[i]+'"></i>'; }).join('')+'</div>'
       + '<div class="rsn-grid">'+d.reasons.map(function(r, i){
           return '<div class="rsn"><div class="lab"><span>'+T(r.label)+'</span><span class="pct num">'+r.pct+'%</span></div>'

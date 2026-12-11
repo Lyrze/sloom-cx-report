@@ -105,6 +105,8 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .dv2 .ins .more{margin-top:14px;padding:13px 16px;border-left:3px solid var(--accent);border-radius:0 6px 6px 0;background:var(--accent-soft);color:var(--text)}
 .dv2 .real{margin-top:var(--gap);border-color:var(--accent-track);box-shadow:inset 3px 0 0 var(--accent)}
 .dv2 .real .ch .t{color:var(--accent)}
+/* 디자인 2: 한글 제목·설명이 단어 중간에서 끊기지 않게 */
+.dv2 .ch .t,.dv2 .ch .d,.dv2 .find-card .h{word-break:keep-all}
 .dv2 .real-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:28px;align-items:start;padding:4px var(--pad) 0}
 .dv2 .real-note{margin:12px 0 19px;font-size:15px;line-height:1.7;color:var(--text);max-width:52ch}
 .dv2 .real table.t{width:100%;margin:12px 0 19px}
@@ -269,4 +271,7 @@ table.t td.top{vertical-align:top}
   .kpi>div:first-child{border-top:0}
   .daywrap{grid-template-columns:1fr}
   .quote{grid-template-columns:1fr;gap:2px}
+  /* 디자인 2: 좁은 폭에서는 카드 머리를 제목 위 · 설명 아래로 쌓는다 */
+  .dv2 .ch{flex-direction:column;align-items:flex-start;gap:4px}
+  .dv2 .ch .d{text-align:left}
 }
