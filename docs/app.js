@@ -16,11 +16,12 @@ function T(s){
     .replace(/([다요음함]\.|\)\.|%\.|건\.|원\.)\s+(?!<br)(?=\S)/g, '$1<br>');
 }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-function pctRound(values, total){
+function pctRound(values, total, base){
+  base = base || 100;  /* 1000 을 주고 ÷10 하면 소수 1자리 합 100.0 */
   if (!total) return values.map(function(){ return 0; });
-  var raw = values.map(function(v){ return v / total * 100; });
+  var raw = values.map(function(v){ return v / total * base; });
   var out = raw.map(function(v){ return Math.floor(v); });
-  var rest = 100 - out.reduce(function(a, b){ return a + b; }, 0);
+  var rest = base - out.reduce(function(a, b){ return a + b; }, 0);
   var order = raw.map(function(v, i){ return { i: i, frac: v - Math.floor(v) }; }).sort(function(a, b){ return b.frac - a.frac; });
   for (var k = 0; k < rest && k < order.length; k++) out[order[k].i]++;
   return out;
@@ -59,9 +60,9 @@ function trackRow(label, w, on){
 }
 
 /* 도넛 + 범례. rows = [[이름, 건수], ...] (건수 큰 순서 그대로). 비율은 pctRound(최대 나머지) 로 합 100. cap = 가운데 윗줄 (예: '상위 4종') */
-function donut(rows, cap){
+function donut(rows, cap, pp){
   var tot = rows.reduce(function(a, r){ return a + r[1]; }, 0), R = 40, C = 2 * Math.PI * R, at = 0;
-  var pp = pctRound(rows.map(function(r){ return r[1]; }), tot);
+  pp = pp || pctRound(rows.map(function(r){ return r[1]; }), tot);
   var gap = rows.filter(function(r){ return r[1] > 0; }).length > 1 ? 0.8 : 0;
   var segs = rows.map(function(r, i){
     var len = tot ? r[1] / tot * C : 0, s = '';
@@ -198,8 +199,9 @@ function render(d){
   if (rowA.length) H += '<div class="r2">'+rowA.join('')+'</div>';
 
   var s2 = d.section2;
-  var typeTable = miniTable(['유형', '건수', '비중'], s2.bars.map(function(b){
-      return [T(b.l), n(b.v), '<span class="faint">'+(b.v / s2.bars.reduce(function(a, x){ return a + x.v; }, 0) * 100).toFixed(1)+'%</span>'];
+  var typePct = pctRound(s2.bars.map(function(b){ return b.v; }), s2.bars.reduce(function(a, x){ return a + x.v; }, 0), 1000);
+  var typeTable = miniTable(['유형', '건수', '비중'], s2.bars.map(function(b, i){
+      return [T(b.l), n(b.v), '<span class="faint">'+(typePct[i] / 10).toFixed(1)+'%</span>'];
     }).concat([['<b>'+T(s2.total.k)+'</b>', '<b>'+n(s2.bars.reduce(function(a, x){ return a + x.v; }, 0))+'</b>', '<span class="faint">100.0%</span>']]));
   var cmax = Math.max.apply(null, d.skuComp.map(function(x){ return x.v; })), ctot = d.skuComp.reduce(function(a, x){ return a + x.v; }, 0);
   var compPct = pctRound(d.skuComp.map(function(x){ return x.v; }), ctot);
@@ -227,8 +229,9 @@ function render(d){
   var topSku = d.skuComp[0] && d.skuDetail[d.skuComp[0].n] ? d.skuComp[0].n : Object.keys(d.skuDetail)[0];
   var defs = topSku && d.skuDetail[topSku] ? (d.skuDetail[topSku].defects || []) : [];
   var dtot = defs.reduce(function(a, x){ return a + x[1]; }, 0), dmax = Math.max.apply(null, defs.map(function(x){ return x[1]; }).concat([1]));
+  var defPct = pctRound(defs.map(function(x){ return x[1]; }), dtot, 1000);
   var defTable = defs.length ? '<table class="t num"><tr><th>항목</th><th class="n">건수</th><th class="n">비중</th></tr>'
-    + defs.map(function(x){ return '<tr>'+trackRow(x[0], x[1] / dmax * 100, false)+'<td class="n top">'+n(x[1])+'</td><td class="n top faint">'+(x[1] / dtot * 100).toFixed(1)+'%</td></tr>'; }).join('')+'</table>'
+    + defs.map(function(x, i){ return '<tr>'+trackRow(x[0], x[1] / dmax * 100, false)+'<td class="n top">'+n(x[1])+'</td><td class="n top faint">'+(defPct[i] / 10).toFixed(1)+'%</td></tr>'; }).join('')+'</table>'
     : '<p class="note" style="margin-top:14px">세부 항목이 기재된 건이 없습니다.</p>';
   H += '<div class="r2">'
      + card('제품별 반품률', '출고 100개 이상 제품 · 출고 대비', rateTable + '<p class="note">출고가 적은 제품은 한 건만 늘어도 비율이 크게 움직입니다.</p>', '', '제품별 반품 비율')
@@ -251,13 +254,20 @@ function render(d){
   if (names.length){
     /* 디자인 2: 제품 카드의 사유 목록을 도넛 + 범례로. 6~10월에도 켜려면 이 조건만 true 로 바꾸면 된다 (CSS .pdn 은 dv2 와 무관) */
     var pdDonut = dv2;
-    var list = function(rows, cap){ return pdDonut ? donut(rows, cap) :'<dl>'+rows.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+n(r[1])+'</dd>'; }).join('')+'</dl>'; };
+    var list = function(rows, cap, pp){ return pdDonut ? donut(rows, cap, pp) :'<dl>'+rows.map(function(r){ return '<dt>'+esc(r[0])+'</dt><dd>'+n(r[1])+'</dd>'; }).join('')+'</dl>'; };
     H += '<div class="r3">'+names.map(function(name){
-      var x = d.skuDetail[name], defs = (x.defects || []).slice(0, 4);
+      var x = d.skuDetail[name], all = x.defects || [], defs = all.slice(0, 4);
+      /* 5종 이상: 상위 4종 + 그 외 1조각, 비율은 전체 합계 기준 0.1 단위 (불량 세부 사유 표와 같은 값) */
+      var dsum = all.reduce(function(a, r){ return a + r[1]; }, 0), dp = pctRound(all.map(function(r){ return r[1]; }), dsum, 1000);
+      var dpp = dp.slice(0, 4).map(function(v){ return (v / 10).toFixed(1); });
+      if (pdDonut && all.length > 4){
+        defs = defs.concat([['그 외', all.slice(4).reduce(function(a, r){ return a + r[1]; }, 0)]]);
+        dpp.push((dp.slice(4).reduce(function(a, v){ return a + v; }, 0) / 10).toFixed(1));
+      }
       return '<section class="card"><div class="pd"><div class="nm">'+esc(name)+'</div>'
         + '<div class="tp">가장 많은 사유 · '+esc(x.top)+' '+n(x.topCnt)+'건 ('+x.topPct+'%)</div>'
         + list(x.reasons)
-        + (defs.length ? '<div class="sub">불량 세부 사유</div>'+list(defs, (defs.length >= 4 ? '상위 ' : '')+defs.length+'종') : '')
+        + (defs.length ? '<div class="sub">불량 세부 사유</div>'+list(defs, all.length > 4 ? '불량' : (defs.length >= 4 ? '상위 ' : '')+defs.length+'종', all.length > 4 ? dpp : null) : '')
         + ((x.quotes || []).length ? '<div class="sub">고객의 말</div>'+x.quotes.map(function(q){ return '<div class="qq"><span class="src">'+esc(q[0])+'</span>'+esc(q[1])+'</div>'; }).join('') : '')
         + '</div></section>';
     }).join('')+'</div>';
